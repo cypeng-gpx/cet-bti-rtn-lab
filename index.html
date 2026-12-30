@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTI / TDDS / RTN Capture-Emission Time Map (Prototype)</title>
+<style>
+  :root {
+    --font-sans: "Segoe UI", "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+    --bg: #FFFFFF;
+    --surface: #F5F5F7;
+    --ink: #111111;
+    --ink-muted: #575B5F;
+    --line: #D8DCE0;
+    --line-soft: #ECEFF2;
+    --accent: #0F4C81;
+    --accent-soft: #F2F6FA;
+    --verm: #B83A2D;
+    --verm-soft: #FAF2F1;
+
+    --text-heading: 1.45rem;
+    --text-body: 1rem;
+    --text-sm: 0.875rem;
+
+    --max-w: 1180px;
+    --prose-w: 68ch;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    scroll-padding-top: 72px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: var(--text-body);
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    background: rgba(255, 255, 255, 0.96);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  .header-inner {
+    max-width: var(--max-w);
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .nav-links a {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--ink-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    padding: 4px 0;
+    border-bottom: 2px solid transparent;
+    transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .nav-links a:hover,
+  .nav-links a.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Segmented controls */
+  .segmented {
+    display: inline-flex;
+    align-items: stretch;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .segmented.full {
+    display: flex;
+    width: 100%;
+  }
+  .segmented input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .segmented label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 10px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--ink-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    border-radius: 2px;
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    user-select: none;
+  }
+  .segmented.full label {
+    flex: 1 1 auto;
+    padding: 5px 6px;
+  }
+  .segmented input[type="radio"]:checked + label {
+    background: #FFFFFF;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(17, 17, 17, 0.08);
+  }
+  .segmented input[type="radio"]:focus-visible + label {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .lang-toggle label { padding: 3px 9px; font-size: var(--text-sm); }
+
+  /* Layout */
+  .container {
+    width: 100%;
+    max-width: var(--max-w);
+    margin: 0 auto;
+    padding: 0 24px;
+    min-width: 0;
+  }
+  .masthead {
+    padding: 24px 0 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(1.5rem, 3vw, 2.15rem);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.028em;
+    color: var(--ink);
+  }
+  .masthead-sub {
+    margin: 0;
+    max-width: 72ch;
+    font-size: var(--text-body);
+    color: var(--ink-muted);
+  }
+
+  section.band {
+    padding: 28px 0 34px;
+    border-bottom: 1px solid var(--line);
+  }
+  section.band.workspace-band { padding: 20px 0 32px; }
+  section.band:last-of-type { border-bottom: none; }
+
+  h2 {
+    margin: 0 0 14px;
+    font-size: var(--text-heading);
+    font-weight: 700;
+    line-height: 1.26;
+    letter-spacing: -0.02em;
+  }
+  h3 {
+    margin: 22px 0 10px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  p { margin: 0 0 12px; max-width: var(--prose-w); }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; max-width: var(--prose-w); }
+  li { margin-bottom: 8px; }
+  code { font-family: var(--font-mono); font-size: var(--text-sm); }
+  .var { font-style: italic; }
+
+  /* Workbench */
+  .wb-grid {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .wb-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 15px 18px;
+    background: var(--surface);
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+  .ctrl-group-label {
+    margin: 6px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .ctrl-group-label.muted { color: var(--ink-muted); font-weight: 600; }
+  .control-row { display: flex; flex-direction: column; gap: 4px; }
+  .control-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: var(--text-sm);
+    color: var(--ink);
+  }
+  .control-head > span:first-child { font-weight: 500; }
+  .control-val { font-weight: 600; color: var(--accent); white-space: nowrap; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--line);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    margin: 3px 0 1px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 1px var(--accent);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .ctrl-dim { opacity: 0.62; }
+
+  .wb-caveat {
+    margin: 4px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  /* Stage */
+  .wb-stage { min-width: 0; }
+  .readout-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .readout-label { font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.3; margin-bottom: 2px; }
+  .readout-value { font-size: var(--text-body); font-weight: 700; color: var(--ink); line-height: 1.3; }
+  .readout-value.accent { color: var(--accent); }
+  .readout-value.verm { color: var(--verm); }
+  .readout-sub { font-size: 0.8125rem; color: var(--ink-muted); margin-top: 2px; }
+
+  .plot-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #FFFFFF;
+    border: 1px solid var(--line-soft);
+  }
+  .plot-svg.secondary { margin-top: 14px; }
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 8px;
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .swatch-box { width: 12px; height: 10px; display: inline-block; border-radius: 1px; border: 1px solid #D8DCE0; flex-shrink: 0; }
+  .swatch-line { width: 16px; height: 2.2px; display: inline-block; flex-shrink: 0; }
+
+  /* Tables */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 14px 0 22px;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    min-width: 640px;
+  }
+  thead th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--ink);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line-soft);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .eq {
+    margin: 14px 0 18px;
+    padding: 13px 18px;
+    background: var(--surface);
+    border-left: 2px solid var(--accent);
+    overflow-x: auto;
+    font-size: var(--text-body);
+    line-height: 1.75;
+  }
+  .bib-list {
+    max-width: 82ch;
+    padding-left: 20px;
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    color: var(--ink-muted);
+  }
+  .bib-list li { margin-bottom: 6px; }
+  .bib-list strong { color: var(--ink); }
+
+  footer {
+    padding: 20px 0 36px;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  @media (max-width: 980px) {
+    .wb-grid { grid-template-columns: 1fr; }
+    .readout-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 680px) {
+    .container, .header-inner { padding: 0 16px; }
+    .nav-links { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#workspace" data-i18n="brand">CET Map Lab (Prototype)</a>
+    <div class="header-right">
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#workspace" class="active" data-i18n="nav_sim">CET Map</a>
+        <a href="#parameters" data-i18n="nav_params">Parameters</a>
+        <a href="#theory" data-i18n="nav_theory">Theory &amp; Limits</a>
+      </nav>
+      <div class="segmented lang-toggle" role="radiogroup" aria-label="Language">
+        <input type="radio" name="site-lang" id="lang-en" value="en" checked>
+        <label for="lang-en">EN</label>
+        <input type="radio" name="site-lang" id="lang-zh" value="zh">
+        <label for="lang-zh">繁中</label>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="masthead">
+    <h1 data-i18n="h1">BTI / TDDS / RTN Capture-Emission Time Map</h1>
+    <p class="masthead-sub" data-i18n="subtitle">Standalone experimental prototype mapping recoverable, delay-missed, quasi-permanent, and RTN defect populations.</p>
+  </div>
+
+  <!-- SECTION 1: INTERACTIVE CET MAP & LIVE TRACE -->
+  <section id="workspace" class="band workspace-band">
+    <div class="wb-grid">
+      <div class="wb-controls">
+        <div class="control-row">
+          <span class="control-head"><span data-i18n="lbl_mode">Measurement mode</span></span>
+          <div class="segmented full" role="radiogroup" aria-label="Measurement mode">
+            <input type="radio" name="cet-mode" id="mode-bti" value="bti" checked>
+            <label for="mode-bti" data-i18n="mode_bti">BTI / TDDS (Stress → Rec)</label>
+            <input type="radio" name="cet-mode" id="mode-rtn" value="rtn">
+            <label for="mode-rtn" data-i18n="mode_rtn">RTN (Constant Bias)</label>
+          </div>
+        </div>
+
+        <div class="ctrl-group-label" id="grp-bti" data-i18n="grp_bti">BTI / TDDS timing window</div>
+        <div class="control-row" data-group="bti">
+          <label class="control-head" for="s-ts">
+            <span data-i18n-html="lbl_ts">Stress time <span class="var">t</span><sub>stress</sub></span>
+            <span class="control-val" id="val-ts">100 s (10²)</span>
+          </label>
+          <input type="range" id="s-ts" min="-4" max="5" step="0.25" value="2">
+        </div>
+        <div class="control-row" data-group="bti">
+          <label class="control-head" for="s-td">
+            <span data-i18n-html="lbl_td">Readout delay <span class="var">t</span><sub>delay</sub></span>
+            <span class="control-val" id="val-td">10 ms (10⁻²)</span>
+          </label>
+          <input type="range" id="s-td" min="-6" max="2" step="0.25" value="-2">
+        </div>
+        <div class="control-row" data-group="bti">
+          <label class="control-head" for="s-tr">
+            <span data-i18n-html="lbl_tr">Recovery window <span class="var">t</span><sub>rec</sub></span>
+            <span class="control-val" id="val-tr">1.0×10³ s (10³)</span>
+          </label>
+          <input type="range" id="s-tr" min="-1" max="6" step="0.25" value="3">
+        </div>
+
+        <div class="ctrl-group-label muted" id="grp-rtn" data-i18n="grp_rtn">RTN sampling window</div>
+        <div class="control-row ctrl-dim" data-group="rtn">
+          <label class="control-head" for="s-tsamp">
+            <span data-i18n-html="lbl_tsamp">Sampling interval <span class="var">t</span><sub>sample</sub></span>
+            <span class="control-val" id="val-tsamp">1.0 ms (10⁻³)</span>
+          </label>
+          <input type="range" id="s-tsamp" min="-5" max="-1" step="0.25" value="-3">
+        </div>
+        <div class="control-row ctrl-dim" data-group="rtn">
+          <label class="control-head" for="s-trec">
+            <span data-i18n-html="lbl_trec">Trace length <span class="var">t</span><sub>record</sub></span>
+            <span class="control-val" id="val-trec">100 s (10²)</span>
+          </label>
+          <input type="range" id="s-trec" min="-1" max="4" step="0.25" value="2">
+        </div>
+
+        <div class="ctrl-group-label" data-i18n="grp_phys">Physics &amp; device scaling</div>
+        <div class="control-row">
+          <label class="control-head" for="s-T">
+            <span data-i18n-html="lbl_T">Temperature <span class="var">T</span></span>
+            <span class="control-val" id="val-T">350 K</span>
+          </label>
+          <input type="range" id="s-T" min="200" max="450" step="5" value="350">
+        </div>
+        <div class="control-row">
+          <label class="control-head" for="s-F">
+            <span data-i18n-html="lbl_F">Stress field <span class="var">F</span><sub>stress</sub></span>
+            <span class="control-val" id="val-F">6.0 MV/cm</span>
+          </label>
+          <input type="range" id="s-F" min="2" max="10" step="0.5" value="6">
+        </div>
+        <div class="control-row">
+          <label class="control-head" for="s-fp">
+            <span data-i18n-html="lbl_fp">Permanent fraction <span class="var">f<sub>P</sub></span></span>
+            <span class="control-val" id="val-fp">25%</span>
+          </label>
+          <input type="range" id="s-fp" min="0" max="60" step="5" value="25">
+        </div>
+        <div class="control-row">
+          <label class="control-head" for="s-dvtot">
+            <span data-i18n-html="lbl_dvtot">Total saturation Δ<span class="var">V</span><sub>th,tot</sub></span>
+            <span class="control-val" id="val-dvtot">80 mV</span>
+          </label>
+          <input type="range" id="s-dvtot" min="20" max="200" step="5" value="80">
+        </div>
+        <div class="control-row">
+          <label class="control-head" for="s-wl">
+            <span data-i18n-html="lbl_wl">Device size <span class="var">W = L</span></span>
+            <span class="control-val" id="val-wl">50 nm</span>
+          </label>
+          <input type="range" id="s-wl" min="1.3" max="4.0" step="0.05" value="1.7">
+        </div>
+        <div class="control-row">
+          <label class="control-head" for="s-eot">
+            <span data-i18n="lbl_eot">EOT</span>
+            <span class="control-val" id="val-eot">1.2 nm</span>
+          </label>
+          <input type="range" id="s-eot" min="0.8" max="4.0" step="0.1" value="1.2">
+        </div>
+        <div class="control-row">
+          <label class="control-head" for="s-noise">
+            <span data-i18n-html="lbl_noise">Readout noise <span class="var">σ<sub>V</sub></span></span>
+            <span class="control-val" id="val-noise">0.30 mV</span>
+          </label>
+          <input type="range" id="s-noise" min="0.05" max="2.00" step="0.05" value="0.30">
+        </div>
+
+        <p class="wb-caveat" data-i18n="wb_caveat">Prototype note: uses synthetic bivariate Gaussian Recoverable and Permanent ensembles on a 60×60 integration grid (not fitted to a specific wafer). Uniform-charge ΔV_th,1 = q/(C_ox·W·L) omits random-dopant percolation amplification.</p>
+      </div>
+
+      <div class="wb-stage">
+        <div class="readout-strip" id="readout-strip">
+          <div>
+            <div class="readout-label" id="r1-lbl">--</div>
+            <div class="readout-value" id="r1-val">--</div>
+            <div class="readout-sub" id="r1-sub">--</div>
+          </div>
+          <div>
+            <div class="readout-label" id="r2-lbl">--</div>
+            <div class="readout-value verm" id="r2-val">--</div>
+            <div class="readout-sub" id="r2-sub">--</div>
+          </div>
+          <div>
+            <div class="readout-label" id="r3-lbl">--</div>
+            <div class="readout-value accent" id="r3-val">--</div>
+            <div class="readout-sub" id="r3-sub">--</div>
+          </div>
+          <div>
+            <div class="readout-label" id="r4-lbl">--</div>
+            <div class="readout-value" id="r4-val">--</div>
+            <div class="readout-sub" id="r4-sub">--</div>
+          </div>
+        </div>
+
+        <svg id="svg-cet" class="plot-svg" viewBox="0 0 680 340" aria-label="Capture-Emission Time (CET) map"></svg>
+        <div class="legend-row" id="cet-legend"></div>
+        <svg id="svg-trace" class="plot-svg secondary" viewBox="0 0 680 220" aria-label="Integrated recovery curve or RTN waveform"></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: PARAMETERS -->
+  <section id="parameters" class="band">
+    <h2 data-i18n="sec2_h2">CET Map Parameters &amp; Observable Quadrants</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="pt_c1">Parameter</th>
+            <th data-i18n="pt_c2">Physical Role</th>
+            <th data-i18n="pt_c3">Effect on Visibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><span class="var">τ<sub>c</sub></span>, <span class="var">τ<sub>e</sub></span></strong></td>
+            <td data-i18n="p1_r">Capture time under stress and emission time under recovery (or both at fixed bias in RTN).</td>
+            <td data-i18n="p1_e">Decoupled asymmetric axes: a defect can charge rapidly during stress yet remain locked for years during recovery.</td>
+          </tr>
+          <tr>
+            <td><strong><span class="var">t</span><sub>stress</sub></strong></td>
+            <td data-i18n="p2_r">Stress duration setting the vertical capture cutoff.</td>
+            <td data-i18n="p2_e">Only defects with τ_c ≲ t_stress become charged (1 − exp(−t_stress/τ_c)).</td>
+          </tr>
+          <tr>
+            <td><strong><span class="var">t</span><sub>delay</sub></strong></td>
+            <td data-i18n="p3_r">Switching delay between stress removal and first threshold readout.</td>
+            <td data-i18n="p3_e">Creates the blind spot τ_e &lt; t_delay; fast recoverable BTI escapes before measurement begins.</td>
+          </tr>
+          <tr>
+            <td><strong><span class="var">t</span><sub>rec</sub></strong></td>
+            <td data-i18n="p4_r">Total post-stress recovery observation window.</td>
+            <td data-i18n="p4_e">Defects with τ_e &gt; t_rec appear quasi-permanent inside this experiment even if thermally recoverable later.</td>
+          </tr>
+          <tr>
+            <td><strong><span class="var">t</span><sub>sample</sub>, <span class="var">t</span><sub>record</sub></strong></td>
+            <td data-i18n="p5_r">RTN sampling interval and trace length.</td>
+            <td data-i18n="p5_e">Restricts visible RTN to the square [t_sample, t_record]² intersected with the 5%–95% duty-cycle band (|log₁₀(τ_c/τ_e)| ≤ 1.28).</td>
+          </tr>
+          <tr>
+            <td><strong><span class="var">W = L</span>, EOT, <span class="var">σ<sub>V</sub></span></strong></td>
+            <td data-i18n="p6_r">Channel area, equivalent oxide thickness, and voltage readout noise.</td>
+            <td data-i18n="p6_e">Determines single-electron step height ΔV_th,1 = q/(C_ox·W·L) and SNR = ΔV_th,1 / σ_V for TDDS and RTN resolution.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 3: THEORY & LIMITATIONS -->
+  <section id="theory" class="band">
+    <h2 data-i18n="sec3_h2">CET Theory, Prototype Limitations &amp; References</h2>
+    <div class="eq">
+      Δ<span class="var">V</span><sub>th</sub>(<span class="var">t</span>) = Δ<span class="var">V</span><sub>th,tot</sub> ∬ <span class="var">g</span>(<span class="var">u, v</span>) [1 − exp(−<span class="var">t</span><sub>stress</sub>/10<sup><span class="var">u</span></sup>)] exp(−<span class="var">t</span>/10<sup><span class="var">v</span></sup>) d<span class="var">u</span> d<span class="var">v</span>, &nbsp;&nbsp; <span class="var">u</span> = log₁₀<span class="var">τ<sub>c</sub></span>, &nbsp; <span class="var">v</span> = log₁₀<span class="var">τ<sub>e</sub></span>
+    </div>
+    <ol>
+      <li data-i18n="lim1"><strong>Synthetic ensemble assumption:</strong> Recoverable and Permanent components are modeled as two correlated bivariate Gaussians shifted by a representative Arrhenius activation energy (0.70 eV) and field coefficient (−0.45 dec per MV/cm). Real wafers require parameter extraction from multi-temperature, multi-stress recovery spectra.</li>
+      <li data-i18n="lim2"><strong>Recovery bias decoupling omitted:</strong> In real devices, τ_e depends strongly on the recovery gate voltage V_rec (and can switch from thermal emission to field-assisted emission). This prototype treats τ_e as fixed once stress ends.</li>
+      <li data-i18n="lim3"><strong>Single-electron step spread:</strong> Uniform-sheet formula ΔV_th,1 = q/(C_ox·W·L) predicts the mean step. Random dopant fluctuations and current-percolation paths in nanoscale FETs produce broad exponential step-height tails 5× to 10× above the mean.</li>
+      <li data-i18n="lim4"><strong>Quasi-permanent vs. truly permanent:</strong> The upper band (τ_e &gt; t_rec) merges genuinely permanent chemical damage (e.g., broken Si-H bonds) with slow NMP defects that simply recover beyond the measurement window.</li>
+    </ol>
+
+    <h3 data-i18n="refs_h3">Verified Primary References</h3>
+    <ul class="bib-list">
+      <li><strong>Grasser, T. et al. (2011).</strong> The paradigm shift in understanding the bias temperature instability. <em>IEEE Trans. Electron Devices</em> 58(11), 3652–3666. <code>10.1109/TED.2011.2164543</code></li>
+      <li><strong>Grasser, T. (2012).</strong> Stochastic charge trapping in oxides: From random telegraph noise to bias temperature instabilities. <em>Microelectron. Reliab.</em> 52, 39–70. <code>10.1016/j.microrel.2011.09.002</code></li>
+      <li><strong>Grasser, T. et al. (2014).</strong> A two-stage model for negative bias temperature instability. <em>IEEE Trans. Electron Devices</em> 61(11), 3586–3593. <code>10.1109/TED.2014.2353578</code></li>
+      <li><strong>Goes, W. et al. (2018).</strong> Identification of oxide defects in semiconductor devices: A systematic approach linking DFT to device reliability. <em>Microelectron. Reliab.</em> 87, 286–320. <code>10.1016/j.microrel.2017.12.021</code></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="container">
+  <span data-i18n="footer_l">BTI / TDDS / RTN CET Map Prototype. Standalone offline build, separate from the 5-tab metrology suite.</span>
+  <span data-i18n="footer_r">Experimental view #5</span>
+</footer>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const kB = 8.617333262e-5; // eV/K
+  const eps0 = 8.854187817e-14; // F/cm
+  const qEl = 1.602176634e-19; // C
+  const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻", "+": "⁺", ".": "·" };
+  const toSup = s => String(s).split("").map(c => SUP[c] || c).join("");
+  function fmtExp(val) {
+    const r = Math.round(val * 100) / 100;
+    const s = Math.abs(r - Math.round(r)) < 1e-6 ? String(Math.round(r)) : (Math.abs(r * 10 - Math.round(r * 10)) < 1e-6 ? r.toFixed(1) : r.toFixed(2));
+    return `10${toSup(s)}`;
+  }
+  function fmtTime(sec) {
+    if (sec >= 0.1 && sec < 1000) return `${sec >= 10 ? sec.toFixed(0) : sec.toFixed(1)} s`;
+    if (sec >= 1e-3 && sec < 0.1) return `${(sec * 1e3).toFixed(0)} ms`;
+    if (sec >= 1e-6 && sec < 1e-3) return `${(sec * 1e6).toFixed(0)} µs`;
+    const e = Math.floor(Math.log10(sec));
+    const m = sec / Math.pow(10, e);
+    return `${m.toFixed(1)}×10${toSup(String(e))} s`;
+  }
+  function fmtLen(nm) {
+    if (nm >= 1000) return `${(nm / 1000).toFixed(2)} µm`;
+    return `${nm.toFixed(0)} nm`;
+  }
+  function fmtV(mv) {
+    if (mv >= 1) return `${mv.toFixed(2)} mV`;
+    return `${(mv * 1000).toFixed(1)} µV`;
+  }
+  function mk(tag, attrs, parent) {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+
+  const I18N = {
+    en: {
+      page_title: "BTI / TDDS / RTN Capture-Emission Time Map (Prototype)",
+      brand: "CET Map Lab (Prototype)",
+      nav_sim: "CET Map",
+      nav_params: "Parameters",
+      nav_theory: "Theory & Limits",
+      h1: "BTI / TDDS / RTN Capture-Emission Time Map",
+      subtitle: "Standalone experimental prototype mapping recoverable, delay-missed, quasi-permanent, and RTN defect populations.",
+      lbl_mode: "Measurement mode",
+      mode_bti: "BTI / TDDS (Stress → Rec)",
+      mode_rtn: "RTN (Constant Bias)",
+      grp_bti: "BTI / TDDS timing window",
+      lbl_ts: 'Stress time <span class="var">t</span><sub>stress</sub>',
+      lbl_td: 'Readout delay <span class="var">t</span><sub>delay</sub>',
+      lbl_tr: 'Recovery window <span class="var">t</span><sub>rec</sub>',
+      grp_rtn: "RTN sampling window",
+      lbl_tsamp: 'Sampling interval <span class="var">t</span><sub>sample</sub>',
+      lbl_trec: 'Trace length <span class="var">t</span><sub>record</sub>',
+      grp_phys: "Physics & device scaling",
+      lbl_T: 'Temperature <span class="var">T</span>',
+      lbl_F: 'Stress field <span class="var">F</span><sub>stress</sub>',
+      lbl_fp: 'Permanent fraction <span class="var">f<sub>P</sub></span>',
+      lbl_dvtot: 'Total saturation Δ<span class="var">V</span><sub>th,tot</sub>',
+      lbl_wl: 'Device size <span class="var">W = L</span>',
+      lbl_eot: "EOT",
+      lbl_noise: 'Readout noise <span class="var">σ<sub>V</sub></span>',
+      wb_caveat: "Prototype note: uses synthetic bivariate Gaussian Recoverable and Permanent ensembles on a 60×60 integration grid (not fitted to a specific wafer). Uniform-charge ΔV_th,1 = q/(C_ox·W·L) omits random-dopant percolation amplification.",
+      sec2_h2: "CET Map Parameters & Observable Quadrants",
+      pt_c1: "Parameter", pt_c2: "Physical Role", pt_c3: "Effect on Visibility",
+      p1_r: "Capture time under stress and emission time under recovery (or both at fixed bias in RTN).",
+      p1_e: "Decoupled asymmetric axes: a defect can charge rapidly during stress yet remain locked for years during recovery.",
+      p2_r: "Stress duration setting the vertical capture cutoff.",
+      p2_e: "Only defects with τ_c ≲ t_stress become charged (1 − exp(−t_stress/τ_c)).",
+      p3_r: "Switching delay between stress removal and first threshold readout.",
+      p3_e: "Creates the blind spot τ_e < t_delay; fast recoverable BTI escapes before measurement begins.",
+      p4_r: "Total post-stress recovery observation window.",
+      p4_e: "Defects with τ_e > t_rec appear quasi-permanent inside this experiment even if thermally recoverable later.",
+      p5_r: "RTN sampling interval and trace length.",
+      p5_e: "Restricts visible RTN to the square [t_sample, t_record]² intersected with the 5%–95% duty-cycle band (|log₁₀(τ_c/τ_e)| ≤ 1.28).",
+      p6_r: "Channel area, equivalent oxide thickness, and voltage readout noise.",
+      p6_e: "Determines single-electron step height ΔV_th,1 = q/(C_ox·W·L) and SNR = ΔV_th,1 / σ_V for TDDS and RTN resolution.",
+      sec3_h2: "CET Theory, Prototype Limitations & References",
+      lim1: "Synthetic ensemble assumption: Recoverable and Permanent components are modeled as two correlated bivariate Gaussians shifted by a representative Arrhenius activation energy (0.70 eV) and field coefficient (−0.45 dec per MV/cm). Real wafers require parameter extraction from multi-temperature, multi-stress recovery spectra.",
+      lim2: "Recovery bias decoupling omitted: In real devices, τ_e depends strongly on the recovery gate voltage V_rec (and can switch from thermal emission to field-assisted emission). This prototype treats τ_e as fixed once stress ends.",
+      lim3: "Single-electron step spread: Uniform-sheet formula ΔV_th,1 = q/(C_ox·W·L) predicts the mean step. Random dopant fluctuations and current-percolation paths in nanoscale FETs produce broad exponential step-height tails 5× to 10× above the mean.",
+      lim4: "Quasi-permanent vs. truly permanent: The upper band (τ_e > t_rec) merges genuinely permanent chemical damage (e.g., broken Si-H bonds) with slow NMP defects that simply recover beyond the measurement window.",
+      refs_h3: "Verified Primary References",
+      footer_l: "BTI / TDDS / RTN CET Map Prototype. Standalone offline build, separate from the 5-tab metrology suite.",
+      footer_r: "Experimental view #5",
+      bti_r1: "Uncharged (τ_c > t_stress)",
+      bti_r2: "Missed in t_delay",
+      bti_r3: "Measured recoverable",
+      bti_r4: "Quasi-permanent",
+      rtn_r1: "Active RTN fraction",
+      rtn_r2: "Single-electron step ΔV_th,1",
+      rtn_r3: "SNR (ΔV_th,1 / σ_V)",
+      rtn_r4: "Resolvability",
+      rtn_res_ok: "Resolvable (SNR ≥ 3)",
+      rtn_res_no: "Buried in noise",
+      ax_tc: "log₁₀(τ_c / s) [capture time]",
+      ax_te: "log₁₀(τ_e / s) [emission time]",
+      q_miss: "Missed (t_delay blind spot)",
+      q_rec: "Measured recoverable",
+      q_perm: "Quasi-permanent",
+      q_unch: "Uncharged",
+      leg_r: "Recoverable cloud (1σ, 2σ)",
+      leg_p: "Permanent cloud (1σ, 2σ)",
+      leg_miss: "Missed in t_delay",
+      leg_rec: "Measured recoverable",
+      leg_perm: "Quasi-permanent",
+      leg_rtn: "Visible RTN band (5%–95% duty)",
+      tr_bti_t: "Integrated BTI recovery ΔV_th(t) showing lost recovery before t_delay",
+      tr_bti_x: "log₁₀(recovery time t / s)",
+      tr_bti_y: "ΔV_th (mV)",
+      tr_rtn_t: "Schematic single-defect 2-level RTN waveform vs 3σ_V noise floor",
+      tr_rtn_x: "Normalized observation time (0 to t_record)",
+      tr_rtn_y: "ΔV_th (mV)"
+    },
+    zh: {
+      page_title: "BTI / TDDS / RTN 捕獲–發射時間圖（實驗原型）",
+      brand: "CET 圖實驗室（原型）",
+      nav_sim: "CET 圖",
+      nav_params: "參數說明",
+      nav_theory: "理論與限制",
+      h1: "BTI / TDDS / RTN 捕獲與發射時間圖",
+      subtitle: "獨立實驗性原型：量化可回復、讀值延遲漏測、準永久與 RTN 缺陷族群。",
+      lbl_mode: "量測模式",
+      mode_bti: "BTI / TDDS（應力 → 回復）",
+      mode_rtn: "RTN（定偏壓跳變）",
+      grp_bti: "BTI / TDDS 時間窗",
+      lbl_ts: '應力時間 <span class="var">t</span><sub>stress</sub>',
+      lbl_td: '切換讀值延遲 <span class="var">t</span><sub>delay</sub>',
+      lbl_tr: '回復觀察時間 <span class="var">t</span><sub>rec</sub>',
+      grp_rtn: "RTN 取樣窗",
+      lbl_tsamp: '取樣間隔 <span class="var">t</span><sub>sample</sub>',
+      lbl_trec: '紀錄長度 <span class="var">t</span><sub>record</sub>',
+      grp_phys: "物理與元件縮放參數",
+      lbl_T: '溫度 <span class="var">T</span>',
+      lbl_F: '應力電場 <span class="var">F</span><sub>stress</sub>',
+      lbl_fp: '永久分量比例 <span class="var">f<sub>P</sub></span>',
+      lbl_dvtot: '總飽和漂移 Δ<span class="var">V</span><sub>th,tot</sub>',
+      lbl_wl: '元件尺寸 <span class="var">W = L</span>',
+      lbl_eot: "EOT",
+      lbl_noise: '量測雜訊 <span class="var">σ<sub>V</sub></span>',
+      wb_caveat: "原型聲明：採合成雙變量高斯 Recoverable 與 Permanent 族群於 60×60 網格數值積分（非實測晶圓擬合）。均勻電荷公式 ΔV_th,1 = q/(C_ox·W·L) 未計隨機摻雜與滲流路徑放大效應。",
+      sec2_h2: "CET 圖參數與可觀測象限",
+      pt_c1: "參數", pt_c2: "物理意義", pt_c3: "對可視性之影響",
+      p1_r: "應力期間捕獲時間 τ_c 與回復期間發射時間 τ_e（RTN 為定偏壓下兩者）。",
+      p1_e: "解耦非對稱雙軸：缺陷可於應力下快速捕獲，卻於回復期鎖定數年。",
+      p2_r: "決定垂直捕獲截斷線之應力時間。",
+      p2_e: "僅 τ_c ≲ t_stress 之缺陷能被充電（1 − exp(−t_stress/τ_c)）。",
+      p3_r: "卸載應力至首次閾值讀值間之切換延遲。",
+      p3_e: "形成盲區 τ_e < t_delay；快回復 BTI 於量測啟動前即逃逸漏測。",
+      p4_r: "應力後回復總觀察時間。",
+      p4_e: "τ_e > t_rec 之缺陷於該實驗內呈現準永久分量，無法與永久損傷區分。",
+      p5_r: "RTN 取樣間隔與總紀錄長度。",
+      p5_e: "可視 RTN 受限於方塊 [t_sample, t_record]² 與 5%–95% 占空比對角帶（|log₁₀(τ_c/τ_e)| ≤ 1.28）交集。",
+      p6_r: "通道面積、等效氧化層厚度與電壓雜訊。",
+      p6_e: "決定單電子跳階 ΔV_th,1 = q/(C_ox·W·L) 與 SNR = ΔV_th,1 / σ_V（判斷 TDDS/RTN 可否分辨）。",
+      sec3_h2: "CET 理論、原型限制與參考文獻",
+      lim1: "合成族群假設：Recoverable 與 Permanent 採兩組相關雙變量高斯分佈，並以代表性活化能（0.70 eV）與電場加速（−0.45 dec/(MV/cm)）平移；實務須由多溫多應力回復曲線反演。",
+      lim2: "未納入回復偏壓 V_rec 耦合：實際元件中 τ_e 強烈相依於回復閘壓（可能切換為電場輔助發射）。本原型將 τ_e 視為卸載後固定。",
+      lim3: "單電子跳階展寬：均勻電荷公式僅給平均值；奈米尺度下隨機摻雜與電流滲流路徑會產生高於平均值 5–10 倍之指數尾端。",
+      lim4: "準永久與真永久混雜：上帶區（τ_e > t_rec）同時包含真正永久化學損傷（如斷鍵）與僅回復時間長於觀察期之慢 NMP 缺陷。",
+      refs_h3: "核實一級參考文獻",
+      footer_l: "BTI / TDDS / RTN CET 圖原型。獨立離線檔，未併入前五分頁表徵套件。",
+      footer_r: "實驗視角 #5",
+      bti_r1: "未捕獲 (τ_c > t_stress)",
+      bti_r2: "t_delay 盲區漏測",
+      bti_r3: "可觀測可回復分量",
+      bti_r4: "準永久分量 (τ_e > t_rec)",
+      rtn_r1: "活性 RTN 缺陷佔比",
+      rtn_r2: "單電子跳階 ΔV_th,1",
+      rtn_r3: "信噪比 SNR (ΔV_th,1/σ_V)",
+      rtn_r4: "單缺陷可分辨性",
+      rtn_res_ok: "可分辨 (SNR ≥ 3)",
+      rtn_res_no: "淹沒於雜訊中",
+      ax_tc: "log₁₀(τ_c / s) [捕獲時間]",
+      ax_te: "log₁₀(τ_e / s) [發射時間]",
+      q_miss: "漏測盲區 (t_delay)",
+      q_rec: "可觀測可回復區",
+      q_perm: "準永久區",
+      q_unch: "未捕獲區",
+      leg_r: "可回復族群 (1σ, 2σ)",
+      leg_p: "永久族群 (1σ, 2σ)",
+      leg_miss: "t_delay 漏測",
+      leg_rec: "可觀測可回復",
+      leg_perm: "準永久",
+      leg_rtn: "可視 RTN 帶 (5%–95% 占空比)",
+      tr_bti_t: "數值積分回復曲線 ΔV_th(t) 與 t_delay 前漏測損耗",
+      tr_bti_x: "log₁₀(回復時間 t / s)",
+      tr_bti_y: "ΔV_th (mV)",
+      tr_rtn_t: "單缺陷雙能階 RTN 示意波形與 3σ_V 雜訊底線",
+      tr_rtn_x: "正規化觀察時間 (0 至 t_record)",
+      tr_rtn_y: "ΔV_th (mV)"
+    }
+  };
+
+  let lang = "en";
+  let mode = "bti";
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get("lang") === "zh") lang = "zh";
+    if (qp.get("mode") === "rtn") mode = "rtn";
+  } catch (_) {}
+
+  function bvnPdf(u, v, mu, mv, su, sv, rho) {
+    const zu = (u - mu) / su;
+    const zv = (v - mv) / sv;
+    const omr = 1 - rho * rho;
+    const q = (zu * zu - 2 * rho * zu * zv + zv * zv) / omr;
+    return Math.exp(-0.5 * q) / (2 * Math.PI * su * sv * Math.sqrt(omr));
+  }
+
+  function ellipsePoints(mu, mv, su, sv, rho, kSigma, uPx, vPx) {
+    const cov00 = su * su, cov11 = sv * sv, cov01 = rho * su * sv;
+    const tr = cov00 + cov11;
+    const det = cov00 * cov11 - cov01 * cov01;
+    const disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+    const l1 = tr / 2 + disc, l2 = Math.max(0.01, tr / 2 - disc);
+    const theta = 0.5 * Math.atan2(2 * cov01, cov00 - cov11);
+    const a = kSigma * Math.sqrt(l1), b = kSigma * Math.sqrt(l2);
+    const cosT = Math.cos(theta), sinT = Math.sin(theta);
+    const pts = [];
+    for (let i = 0; i <= 72; i++) {
+      const ang = (i / 72) * 2 * Math.PI;
+      const dx = a * Math.cos(ang), dy = b * Math.sin(ang);
+      const u = mu + dx * cosT - dy * sinT;
+      const v = mv + dx * sinT + dy * cosT;
+      pts.push(`${uPx(u).toFixed(1)},${vPx(v).toFixed(1)}`);
+    }
+    return pts.join(" ");
+  }
+
+  function update() {
+    const t = I18N[lang];
+    mode = document.querySelector('input[name="cet-mode"]:checked').value;
+
+    // Emphasize active timing group
+    document.querySelectorAll('[data-group="bti"]').forEach(el => el.classList.toggle("ctrl-dim", mode !== "bti"));
+    document.querySelectorAll('[data-group="rtn"]').forEach(el => el.classList.toggle("ctrl-dim", mode !== "rtn"));
+    document.getElementById("grp-bti").classList.toggle("muted", mode !== "bti");
+    document.getElementById("grp-rtn").classList.toggle("muted", mode !== "rtn");
+
+    const logTs = parseFloat(document.getElementById("s-ts").value);
+    const logTd = parseFloat(document.getElementById("s-td").value);
+    const logTr = Math.max(logTd + 0.5, parseFloat(document.getElementById("s-tr").value));
+    const logTsamp = parseFloat(document.getElementById("s-tsamp").value);
+    const logTrec = Math.max(logTsamp + 1.0, parseFloat(document.getElementById("s-trec").value));
+    const T = parseFloat(document.getElementById("s-T").value);
+    const F = parseFloat(document.getElementById("s-F").value);
+    const fP = parseFloat(document.getElementById("s-fp").value) / 100;
+    const dVtot = parseFloat(document.getElementById("s-dvtot").value);
+    const WL_nm = Math.pow(10, parseFloat(document.getElementById("s-wl").value));
+    const EOT_nm = parseFloat(document.getElementById("s-eot").value);
+    const noise_mV = parseFloat(document.getElementById("s-noise").value);
+
+    const ts = Math.pow(10, logTs), td = Math.pow(10, logTd), tr = Math.pow(10, logTr);
+    const tsamp = Math.pow(10, logTsamp), trec = Math.pow(10, logTrec);
+
+    document.getElementById("val-ts").textContent = `${fmtTime(ts)} (${fmtExp(logTs)})`;
+    document.getElementById("val-td").textContent = `${fmtTime(td)} (${fmtExp(logTd)})`;
+    document.getElementById("val-tr").textContent = `${fmtTime(tr)} (${fmtExp(logTr)})`;
+    document.getElementById("val-tsamp").textContent = `${fmtTime(tsamp)} (${fmtExp(logTsamp)})`;
+    document.getElementById("val-trec").textContent = `${fmtTime(trec)} (${fmtExp(logTrec)})`;
+    document.getElementById("val-T").textContent = `${T.toFixed(0)} K`;
+    document.getElementById("val-F").textContent = `${F.toFixed(1)} MV/cm`;
+    document.getElementById("val-fp").textContent = `${(fP * 100).toFixed(0)}%`;
+    document.getElementById("val-dvtot").textContent = `${dVtot.toFixed(0)} mV`;
+    document.getElementById("val-wl").textContent = fmtLen(WL_nm);
+    document.getElementById("val-eot").textContent = `${EOT_nm.toFixed(1)} nm`;
+    document.getElementById("val-noise").textContent = `${noise_mV.toFixed(2)} mV`;
+
+    // Synthetic bivariate Gaussian CET ensemble shifted by T & F
+    const dTh = (0.70 / (kB * Math.LN10)) * (1 / T - 1 / 350);
+    const dF = -0.45 * (F - 6.0);
+    const cR = { mu: 0.4 + dTh + dF, mv: -0.2 + dTh, su: 2.0, sv: 2.2, rho: 0.55 };
+    const cP = { mu: 1.0 + dTh + dF, mv: 5.6 + dTh, su: 1.8, sv: 1.6, rho: 0.25 };
+
+    // 60x60 grid integration over [-6, +8]^2 (extended silently to [-8, +10] for mass accuracy)
+    const N = 60, gMin = -8, gMax = 10, dG = (gMax - gMin) / N;
+    let sumAll = 0, fracUnch = 0, fracMiss = 0, fracMeasRec = 0, fracPerm = 0, fracRTN = 0;
+    const gridW = [];
+    for (let i = 0; i < N; i++) {
+      const u = gMin + (i + 0.5) * dG;
+      const tauC = Math.pow(10, u);
+      const pCap = 1 - Math.exp(-ts / tauC);
+      for (let j = 0; j < N; j++) {
+        const v = gMin + (j + 0.5) * dG;
+        const g = (1 - fP) * bvnPdf(u, v, cR.mu, cR.mv, cR.su, cR.sv, cR.rho) + fP * bvnPdf(u, v, cP.mu, cP.mv, cP.su, cP.sv, cP.rho);
+        const w = g * dG * dG;
+        sumAll += w;
+        const tauE = Math.pow(10, v);
+        const rTd = Math.exp(-td / tauE);
+        const rTr = Math.exp(-tr / tauE);
+        fracUnch += w * (1 - pCap);
+        fracMiss += w * pCap * (1 - rTd);
+        fracMeasRec += w * pCap * (rTd - rTr);
+        fracPerm += w * pCap * rTr;
+        if (u >= logTsamp && u <= logTrec && v >= logTsamp && v <= logTrec && Math.abs(u - v) <= 1.28) {
+          fracRTN += w;
+        }
+        gridW.push({ u, v, w, pCap });
+      }
+    }
+    const inv = sumAll > 0 ? 1 / sumAll : 1;
+    fracUnch *= inv; fracMiss *= inv; fracMeasRec *= inv; fracPerm *= inv; fracRTN *= inv;
+
+    // Single-electron step size
+    const Cox = (3.9 * eps0) / (EOT_nm * 1e-7); // F/cm^2
+    const Area = (WL_nm * 1e-7) * (WL_nm * 1e-7); // cm^2
+    const dV1_mV = (qEl / (Cox * Area)) * 1000;
+    const snr = dV1_mV / noise_mV;
+
+    // Update readouts
+    if (mode === "bti") {
+      document.getElementById("r1-lbl").textContent = t.bti_r1;
+      document.getElementById("r1-val").textContent = `${(fracUnch * 100).toFixed(1)}%`;
+      document.getElementById("r1-val").className = "readout-value";
+      document.getElementById("r1-sub").textContent = `${(fracUnch * dVtot).toFixed(1)} mV`;
+
+      document.getElementById("r2-lbl").textContent = t.bti_r2;
+      document.getElementById("r2-val").textContent = `${(fracMiss * 100).toFixed(1)}%`;
+      document.getElementById("r2-val").className = "readout-value verm";
+      document.getElementById("r2-sub").textContent = `${(fracMiss * dVtot).toFixed(1)} mV`;
+
+      document.getElementById("r3-lbl").textContent = t.bti_r3;
+      document.getElementById("r3-val").textContent = `${(fracMeasRec * 100).toFixed(1)}%`;
+      document.getElementById("r3-val").className = "readout-value accent";
+      document.getElementById("r3-sub").textContent = `${(fracMeasRec * dVtot).toFixed(1)} mV`;
+
+      document.getElementById("r4-lbl").textContent = t.bti_r4;
+      document.getElementById("r4-val").textContent = `${(fracPerm * 100).toFixed(1)}%`;
+      document.getElementById("r4-val").className = "readout-value";
+      document.getElementById("r4-sub").textContent = `${(fracPerm * dVtot).toFixed(1)} mV`;
+    } else {
+      document.getElementById("r1-lbl").textContent = t.rtn_r1;
+      document.getElementById("r1-val").textContent = `${(fracRTN * 100).toFixed(1)}%`;
+      document.getElementById("r1-val").className = "readout-value accent";
+      document.getElementById("r1-sub").textContent = "5%–95% duty";
+
+      document.getElementById("r2-lbl").textContent = t.rtn_r2;
+      document.getElementById("r2-val").textContent = fmtV(dV1_mV);
+      document.getElementById("r2-val").className = "readout-value";
+      document.getElementById("r2-sub").textContent = `C_ox = ${(Cox * 1e6).toFixed(2)} µF/cm²`;
+
+      document.getElementById("r3-lbl").textContent = t.rtn_r3;
+      document.getElementById("r3-val").textContent = snr >= 100 ? snr.toFixed(0) : snr.toFixed(2);
+      document.getElementById("r3-val").className = snr >= 3 ? "readout-value accent" : "readout-value verm";
+      document.getElementById("r3-sub").textContent = `σ_V = ${noise_mV.toFixed(2)} mV`;
+
+      document.getElementById("r4-lbl").textContent = t.rtn_r4;
+      document.getElementById("r4-val").textContent = snr >= 3 ? t.rtn_res_ok : t.rtn_res_no;
+      document.getElementById("r4-val").className = snr >= 3 ? "readout-value accent" : "readout-value verm";
+      document.getElementById("r4-sub").textContent = `3σ_V = ${(3 * noise_mV).toFixed(2)} mV`;
+    }
+
+    // Draw CET Map SVG
+    const svg = document.getElementById("svg-cet");
+    svg.innerHTML = "";
+    const L = 58, R = 656, T0 = 24, B = 288, W = R - L, H = B - T0;
+    const pMin = -6, pMax = 8;
+    const uPx = u => L + ((u - pMin) / (pMax - pMin)) * W;
+    const vPx = v => B - ((v - pMin) / (pMax - pMin)) * H;
+    const cu = u => Math.max(pMin, Math.min(pMax, u));
+    const cv = v => Math.max(pMin, Math.min(pMax, v));
+
+    const defs = mk("defs", {}, svg);
+    const clip = mk("clipPath", { id: "cet-clip" }, defs);
+    mk("rect", { x: L, y: T0, width: W, height: H }, clip);
+    const gPlot = mk("g", { "clip-path": "url(#cet-clip)" }, svg);
+
+    if (mode === "bti") {
+      const xTs = uPx(cu(logTs)), yTd = vPx(cv(logTd)), yTr = vPx(cv(logTr));
+      // Quadrant shading
+      mk("rect", { x: L, y: yTd, width: xTs - L, height: B - yTd, fill: "#FAF2F1" }, gPlot); // missed
+      mk("rect", { x: L, y: yTr, width: xTs - L, height: yTd - yTr, fill: "#F2F6FA" }, gPlot); // recoverable
+      mk("rect", { x: L, y: T0, width: xTs - L, height: yTr - T0, fill: "#ECEFF2", opacity: 0.75 }, gPlot); // perm
+    } else {
+      const xs = Math.max(pMin, logTsamp), xr = Math.min(pMax, logTrec);
+      // RTN square outline
+      mk("rect", { x: uPx(xs), y: vPx(xr), width: uPx(xr) - uPx(xs), height: vPx(xs) - vPx(xr), fill: "#F5F5F7", opacity: 0.7 }, gPlot);
+      // Diagonal band intersection polygon
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = xs + (i / 40) * (xr - xs);
+        pts.push(`${uPx(u).toFixed(1)},${vPx(Math.min(xr, Math.max(xs, u + 1.28))).toFixed(1)}`);
+      }
+      for (let i = 40; i >= 0; i--) {
+        const u = xs + (i / 40) * (xr - xs);
+        pts.push(`${uPx(u).toFixed(1)},${vPx(Math.min(xr, Math.max(xs, u - 1.28))).toFixed(1)}`);
+      }
+      mk("polygon", { points: pts.join(" "), fill: "#F2F6FA", stroke: "#0F4C81", "stroke-width": 1.4 }, gPlot);
+    }
+
+    // Grid lines
+    for (let k = -6; k <= 8; k += 2) {
+      mk("line", { x1: uPx(k), y1: T0, x2: uPx(k), y2: B, stroke: "#E4E8EC", "stroke-width": 0.9 }, gPlot);
+      mk("line", { x1: L, y1: vPx(k), x2: R, y2: vPx(k), stroke: "#E4E8EC", "stroke-width": 0.9 }, gPlot);
+    }
+
+    // Bivariate Gaussian iso-density ellipses
+    [2, 1].forEach(k => {
+      mk("polygon", { points: ellipsePoints(cR.mu, cR.mv, cR.su, cR.sv, cR.rho, k, uPx, vPx), fill: "none", stroke: "#0F4C81", "stroke-width": k === 1 ? 1.8 : 1.1, "stroke-dasharray": k === 2 ? "4,3" : "" }, gPlot);
+      if (fP > 0.01) {
+        mk("polygon", { points: ellipsePoints(cP.mu, cP.mv, cP.su, cP.sv, cP.rho, k, uPx, vPx), fill: "none", stroke: "#575B5F", "stroke-width": k === 1 ? 1.6 : 1.0, "stroke-dasharray": k === 2 ? "4,3" : "" }, gPlot);
+      }
+    });
+
+    // Boundary lines & labels
+    if (mode === "bti") {
+      const xTs = uPx(cu(logTs)), yTd = vPx(cv(logTd)), yTr = vPx(cv(logTr));
+      mk("line", { x1: xTs, y1: T0, x2: xTs, y2: B, stroke: "#111111", "stroke-width": 1.8 }, gPlot);
+      mk("line", { x1: L, y1: yTd, x2: xTs, y2: yTd, stroke: "#B83A2D", "stroke-width": 1.7, "stroke-dasharray": "5,3" }, gPlot);
+      mk("line", { x1: L, y1: yTr, x2: xTs, y2: yTr, stroke: "#0F4C81", "stroke-width": 1.7, "stroke-dasharray": "5,3" }, gPlot);
+
+      const halo = { "paint-order": "stroke", stroke: "#FFFFFF", "stroke-width": 4, "stroke-linejoin": "round", "font-size": 10.8, "font-weight": 600 };
+      if (xTs - L > 95) {
+        mk("text", { x: (L + xTs) / 2, y: (yTd + B) / 2 + 4, "text-anchor": "middle", fill: "#B83A2D", ...halo }, svg).textContent = t.q_miss;
+        mk("text", { x: (L + xTs) / 2, y: (yTr + yTd) / 2 + 4, "text-anchor": "middle", fill: "#0F4C81", ...halo }, svg).textContent = t.q_rec;
+        mk("text", { x: (L + xTs) / 2, y: Math.max(T0 + 18, (T0 + yTr) / 2 + 4), "text-anchor": "middle", fill: "#575B5F", ...halo }, svg).textContent = t.q_perm;
+      }
+      if (R - xTs > 72) {
+        mk("text", { x: (xTs + R) / 2, y: (T0 + B) / 2, "text-anchor": "middle", fill: "#575B5F", ...halo }, svg).textContent = t.q_unch;
+      }
+      mk("text", { x: Math.min(R - 4, xTs + 5), y: T0 + 14, fill: "#111111", ...halo }, svg).textContent = `t_stress`;
+      mk("text", { x: L + 6, y: Math.min(B - 4, yTd - 5), fill: "#B83A2D", ...halo }, svg).textContent = `t_delay`;
+      mk("text", { x: L + 6, y: Math.max(T0 + 14, yTr - 5), fill: "#0F4C81", ...halo }, svg).textContent = `t_rec`;
+    } else {
+      const xs = Math.max(pMin, logTsamp), xr = Math.min(pMax, logTrec);
+      mk("line", { x1: uPx(pMin), y1: vPx(pMin), x2: uPx(pMax), y2: vPx(pMax), stroke: "#9AA5B1", "stroke-width": 1, "stroke-dasharray": "3,3" }, gPlot);
+      mk("text", { x: (uPx(xs) + uPx(xr)) / 2, y: (vPx(xs) + vPx(xr)) / 2, "text-anchor": "middle", fill: "#0F4C81", "font-size": 11, "font-weight": 700, "paint-order": "stroke", stroke: "#FFFFFF", "stroke-width": 4 }, svg).textContent = "RTN active";
+    }
+
+    // Axes & ticks
+    mk("line", { x1: L, y1: B, x2: R, y2: B, stroke: "#111111", "stroke-width": 1.2 }, svg);
+    mk("line", { x1: L, y1: B, x2: L, y2: T0, stroke: "#111111", "stroke-width": 1.2 }, svg);
+    for (let k = -6; k <= 8; k += 2) {
+      mk("text", { x: uPx(k), y: B + 17, "text-anchor": "middle", fill: "#575B5F", "font-size": 11.5 }, svg).textContent = k;
+      mk("text", { x: L - 8, y: vPx(k) + 4, "text-anchor": "end", fill: "#575B5F", "font-size": 11.5 }, svg).textContent = k;
+    }
+    mk("text", { x: (L + R) / 2, y: B + 38, "text-anchor": "middle", fill: "#111111", "font-size": 12.2, "font-weight": 600 }, svg).textContent = t.ax_tc;
+    mk("text", { x: 18, y: (T0 + B) / 2, "text-anchor": "middle", transform: `rotate(-90 18 ${(T0 + B) / 2})`, fill: "#111111", "font-size": 12.2, "font-weight": 600 }, svg).textContent = t.ax_te;
+
+    // Legend
+    document.getElementById("cet-legend").innerHTML = mode === "bti"
+      ? `<span class="legend-item"><span class="swatch-line" style="background:#0F4C81;"></span>${t.leg_r}</span>` +
+        `<span class="legend-item"><span class="swatch-line" style="background:#575B5F;"></span>${t.leg_p}</span>` +
+        `<span class="legend-item"><span class="swatch-box" style="background:#FAF2F1;"></span>${t.leg_miss}</span>` +
+        `<span class="legend-item"><span class="swatch-box" style="background:#F2F6FA;"></span>${t.leg_rec}</span>` +
+        `<span class="legend-item"><span class="swatch-box" style="background:#ECEFF2;"></span>${t.leg_perm}</span>`
+      : `<span class="legend-item"><span class="swatch-line" style="background:#0F4C81;"></span>${t.leg_r}</span>` +
+        `<span class="legend-item"><span class="swatch-line" style="background:#575B5F;"></span>${t.leg_p}</span>` +
+        `<span class="legend-item"><span class="swatch-box" style="background:#F2F6FA; border-color:#0F4C81;"></span>${t.leg_rtn}</span>`;
+
+    // Secondary SVG: BTI recovery curve OR RTN schematic waveform
+    const svg2 = document.getElementById("svg-trace");
+    svg2.innerHTML = "";
+    const L2 = 58, R2 = 656, T2 = 30, B2 = 178, W2 = R2 - L2, H2 = B2 - T2;
+
+    if (mode === "bti") {
+      const tMin = -6, tMax = 6;
+      const xT = lt => L2 + ((lt - tMin) / (tMax - tMin)) * W2;
+      const yV = v => B2 - (v / dVtot) * H2;
+
+      // Lost recovery shade [tMin, logTd]
+      const xTd2 = xT(Math.max(tMin, Math.min(tMax, logTd)));
+      mk("rect", { x: L2, y: T2, width: Math.max(0, xTd2 - L2), height: H2, fill: "#FAF2F1" }, svg2);
+      // Grid
+      for (let f = 0; f <= 4; f++) {
+        const yv = (f / 4) * dVtot;
+        mk("line", { x1: L2, y1: yV(yv), x2: R2, y2: yV(yv), stroke: "#ECEFF2", "stroke-width": 1 }, svg2);
+        mk("text", { x: L2 - 8, y: yV(yv) + 4, "text-anchor": "end", fill: "#575B5F", "font-size": 11 }, svg2).textContent = yv.toFixed(0);
+      }
+      const pts = [];
+      let vTd = 0, vTr = 0;
+      for (let s = 0; s <= 48; s++) {
+        const lt = tMin + (s / 48) * (tMax - tMin);
+        const tv = Math.pow(10, lt);
+        let acc = 0;
+        for (let i = 0; i < gridW.length; i++) {
+          const item = gridW[i];
+          acc += item.w * item.pCap * Math.exp(-tv / Math.pow(10, item.v));
+        }
+        const vmv = acc * inv * dVtot;
+        pts.push(`${xT(lt).toFixed(1)},${yV(vmv).toFixed(1)}`);
+      }
+      vTd = (fracMeasRec + fracPerm) * dVtot;
+      vTr = fracPerm * dVtot;
+
+      mk("polyline", { fill: "none", stroke: "#0F4C81", "stroke-width": 2.4, points: pts.join(" ") }, svg2);
+      mk("line", { x1: xTd2, y1: T2, x2: xTd2, y2: B2, stroke: "#B83A2D", "stroke-width": 1.4, "stroke-dasharray": "4,3" }, svg2);
+      const xTr2 = xT(Math.max(tMin, Math.min(tMax, logTr)));
+      mk("line", { x1: xTr2, y1: T2, x2: xTr2, y2: B2, stroke: "#575B5F", "stroke-width": 1.3, "stroke-dasharray": "4,3" }, svg2);
+      mk("circle", { cx: xTd2, cy: yV(vTd), r: 4.5, fill: "#B83A2D", stroke: "#FFFFFF", "stroke-width": 1.6 }, svg2);
+      mk("circle", { cx: xTr2, cy: yV(vTr), r: 4.5, fill: "#575B5F", stroke: "#FFFFFF", "stroke-width": 1.6 }, svg2);
+
+      mk("text", { x: L2 + 6, y: T2 - 10, fill: "#111111", "font-size": 11.5, "font-weight": 600 }, svg2).textContent = t.tr_bti_t;
+      mk("text", { x: Math.min(R2 - 6, xTd2 + 6), y: T2 + 14, fill: "#B83A2D", "font-size": 10.5, "font-weight": 600, "paint-order": "stroke", stroke: "#FFFFFF", "stroke-width": 3.5 }, svg2).textContent = `t_delay: ${vTd.toFixed(1)} mV`;
+      mk("text", { x: Math.max(L2 + 6, xTr2 - 6), y: T2 + 14, "text-anchor": "end", fill: "#575B5F", "font-size": 10.5, "font-weight": 600, "paint-order": "stroke", stroke: "#FFFFFF", "stroke-width": 3.5 }, svg2).textContent = `t_rec: ${vTr.toFixed(1)} mV`;
+      for (let k = -6; k <= 6; k += 2) mk("text", { x: xT(k), y: B2 + 16, "text-anchor": "middle", fill: "#575B5F", "font-size": 11 }, svg2).textContent = k;
+      mk("text", { x: (L2 + R2) / 2, y: B2 + 34, "text-anchor": "middle", fill: "#111111", "font-size": 11.8, "font-weight": 600 }, svg2).textContent = t.tr_bti_x;
+      mk("text", { x: 18, y: (T2 + B2) / 2, "text-anchor": "middle", transform: `rotate(-90 18 ${(T2 + B2) / 2})`, fill: "#111111", "font-size": 11.8, "font-weight": 600 }, svg2).textContent = t.tr_bti_y;
+    } else {
+      // Deterministic RTN 2-level telegraph waveform scaled to dV1 vs noise_mV
+      const yMax = Math.max(dV1_mV * 1.45, 4 * noise_mV, 0.2);
+      const yMin = -Math.max(dV1_mV * 0.45, 2.5 * noise_mV, 0.08);
+      const yV = v => B2 - ((v - yMin) / (yMax - yMin)) * H2;
+      // 3-sigma noise band around baseline
+      mk("rect", { x: L2, y: yV(1.5 * noise_mV), width: W2, height: Math.max(1, yV(-1.5 * noise_mV) - yV(1.5 * noise_mV)), fill: "#FAF2F1" }, svg2);
+      mk("line", { x1: L2, y1: yV(0), x2: R2, y2: yV(0), stroke: "#D8DCE0", "stroke-width": 1 }, svg2);
+
+      // Deterministic pseudo-random telegraph + Gaussian noise
+      const edges = [0, 0.08, 0.14, 0.23, 0.26, 0.39, 0.46, 0.54, 0.61, 0.72, 0.79, 0.88, 0.94, 1.0];
+      let state = 0, ei = 1;
+      const pts = [];
+      for (let i = 0; i <= 240; i++) {
+        const frac = i / 240;
+        if (ei < edges.length && frac >= edges[ei]) { state = 1 - state; ei++; }
+        const n = noise_mV * (0.55 * Math.sin(i * 1.9) + 0.35 * Math.cos(i * 4.7) + 0.20 * Math.sin(i * 11.3));
+        const val = state * dV1_mV + n;
+        pts.push(`${(L2 + frac * W2).toFixed(1)},${yV(Math.max(yMin, Math.min(yMax, val))).toFixed(1)}`);
+      }
+      mk("polyline", { fill: "none", stroke: snr >= 3 ? "#0F4C81" : "#575B5F", "stroke-width": 1.6, points: pts.join(" ") }, svg2);
+      mk("line", { x1: L2, y1: yV(dV1_mV), x2: R2, y2: yV(dV1_mV), stroke: "#0F4C81", "stroke-width": 1, "stroke-dasharray": "4,3", opacity: 0.7 }, svg2);
+      mk("text", { x: L2 + 6, y: T2 - 10, fill: "#111111", "font-size": 11.5, "font-weight": 600 }, svg2).textContent = t.tr_rtn_t;
+      mk("text", { x: R2 - 6, y: Math.max(T2 + 12, yV(dV1_mV) - 6), "text-anchor": "end", fill: "#0F4C81", "font-size": 10.5, "font-weight": 600, "paint-order": "stroke", stroke: "#FFFFFF", "stroke-width": 4.8, "stroke-linejoin": "round" }, svg2).textContent = `ΔV_th,1 = ${fmtV(dV1_mV)}`;
+      mk("text", { x: R2 - 6, y: Math.min(B2 - 5, yV(1.5 * noise_mV) + 12), "text-anchor": "end", fill: "#B83A2D", "font-size": 10.2, "font-weight": 600, "paint-order": "stroke", stroke: "#FFFFFF", "stroke-width": 4.5, "stroke-linejoin": "round" }, svg2).textContent = `3σ_V = ${(3 * noise_mV).toFixed(2)} mV`;
+      mk("text", { x: (L2 + R2) / 2, y: B2 + 26, "text-anchor": "middle", fill: "#111111", "font-size": 11.8, "font-weight": 600 }, svg2).textContent = t.tr_rtn_x;
+      mk("text", { x: 18, y: (T2 + B2) / 2, "text-anchor": "middle", transform: `rotate(-90 18 ${(T2 + B2) / 2})`, fill: "#111111", "font-size": 11.8, "font-weight": 600 }, svg2).textContent = t.tr_rtn_y;
+    }
+
+    mk("line", { x1: L2, y1: B2, x2: R2, y2: B2, stroke: "#111111", "stroke-width": 1.2 }, svg2);
+    mk("line", { x1: L2, y1: B2, x2: L2, y2: T2, stroke: "#111111", "stroke-width": 1.2 }, svg2);
+  }
+
+  function applyLang(nextLang) {
+    lang = nextLang === "zh" ? "zh" : "en";
+    const dict = I18N[lang];
+    document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
+    document.title = dict.page_title;
+    document.getElementById("lang-en").checked = (lang === "en");
+    document.getElementById("lang-zh").checked = (lang === "zh");
+    document.getElementById("mode-bti").checked = (mode === "bti");
+    document.getElementById("mode-rtn").checked = (mode === "rtn");
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.getAttribute("data-i18n");
+      if (typeof dict[k] === "string") el.textContent = dict[k];
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(el => {
+      const k = el.getAttribute("data-i18n-html");
+      if (typeof dict[k] === "string") el.innerHTML = dict[k];
+    });
+    update();
+  }
+
+  document.querySelectorAll('input[name="site-lang"]').forEach(el => el.addEventListener("change", () => applyLang(el.value)));
+  document.querySelectorAll('input[name="cet-mode"], input[type="range"]').forEach(el => {
+    el.addEventListener("input", update);
+    el.addEventListener("change", update);
+  });
+
+  applyLang(lang);
+})();
+</script>
+</body>
+</html>
